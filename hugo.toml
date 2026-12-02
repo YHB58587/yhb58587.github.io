@@ -1,11 +1,11 @@
-baseURL = "https://YOUR_GITHUB_USERNAME.github.io/"
+baseURL = "https://yhb58587.github.io/"
 defaultContentLanguage = "zh-cn"
-title = "我的博客"
+title = "光影与文字"
 
-# 把下面的信息改成你自己的
+# 站点信息（已按你的账号填好，可按需修改）
 [params]
-  description = "一个用 Hugo + GitHub Pages + PagesCMS 搭建的免费博客"
-  author = "你的名字"
+  description = "摄影作品集与文字随笔"
+  author = "yhb58587"
 
 # 让标签页生效
 [taxonomies]
