@@ -1,0 +1,23 @@
+baseURL = "https://YOUR_GITHUB_USERNAME.github.io/"
+defaultContentLanguage = "zh-cn"
+title = "我的博客"
+
+# 把下面的信息改成你自己的
+[params]
+  description = "一个用 Hugo + GitHub Pages + PagesCMS 搭建的免费博客"
+  author = "你的名字"
+
+# 让标签页生效
+[taxonomies]
+  tag = "tags"
+
+# 允许正文中写少量 HTML（PagesCMS 粘贴内容时更宽容）
+[markup.goldmark.renderer]
+  unsafe = true
+
+# 文章列表每页显示数量
+[params.pagination]
+  posts = 10
+
+[outputs]
+  home = ["HTML", "RSS"]

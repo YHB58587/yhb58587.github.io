@@ -1,0 +1,102 @@
+{{ define "main" }}
+<!-- Hero -->
+<section class="photo-hero" id="home">
+  <div class="photo-hero-bg"></div>
+  <div class="photo-hero-overlay"></div>
+  <div class="photo-hero-inner">
+    <p class="photo-hero-sub">PHOTOGRAPHY · 光影记录</p>
+    <h1 class="photo-hero-title">捕捉<br><em>转瞬即逝</em>的美</h1>
+    <p class="photo-hero-desc">用镜头收藏世界的温度，让每一帧都成为永恒。</p>
+    <a href="#gallery" class="photo-btn">浏览作品 <span>→</span></a>
+  </div>
+  <a href="#gallery" class="photo-scroll"><span>SCROLL</span><i></i></a>
+</section>
+
+<!-- 作品画廊 -->
+<section class="photo-section" id="gallery">
+  <div class="photo-section-head">
+    <span class="photo-label">01 / PORTFOLIO</span>
+    <h2 class="photo-section-title">作品集</h2>
+    <p class="photo-section-desc">在光影交错之间，寻找那些值得被记住的瞬间。</p>
+  </div>
+
+  <div class="photo-filters" id="filters">
+    <button class="photo-filter active" data-filter="all">全部作品</button>
+    <button class="photo-filter" data-filter="landscape">风光</button>
+    <button class="photo-filter" data-filter="portrait">人像</button>
+    <button class="photo-filter" data-filter="street">街拍</button>
+    <button class="photo-filter" data-filter="architecture">建筑</button>
+  </div>
+
+  <div class="photo-gallery" id="galleryGrid"></div>
+</section>
+
+<!-- 关于 -->
+<section class="photo-section photo-about" id="about">
+  <div class="photo-about-inner">
+    <div class="photo-about-text">
+      <span class="photo-label">02 / ABOUT</span>
+      <h2 class="photo-section-title">关于摄影师</h2>
+      <p class="photo-about-lead">你好，我是林越，一名自由摄影师。</p>
+      <p>我相信摄影是与世界对话的一种方式。无论是清晨山间的一缕薄雾，还是城市街角一个不经意的回眸，我都试图用镜头去捕捉那些稍纵即逝、却直击内心的瞬间。</p>
+      <p>六年来，我走过十八座城市，用超过两百组作品记录下旅途与生活的碎片。这里呈现的，是我的一部分视野与记忆。</p>
+      <p class="photo-signature">— 林越 / LUMINA</p>
+    </div>
+    <div class="photo-about-side">
+      <div class="photo-about-photo">
+        <img src="{{ "images/1047.jpg" | relURL }}" alt="摄影师工作照">
+      </div>
+      <div class="photo-stats">
+        <div class="photo-stat"><strong>6</strong><span>年拍摄经验</span></div>
+        <div class="photo-stat"><strong>200+</strong><span>组摄影作品</span></div>
+        <div class="photo-stat"><strong>18</strong><span>座走过城市</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 联系 -->
+<section class="photo-section photo-contact" id="contact">
+  <div class="photo-contact-inner">
+    <span class="photo-label">03 / CONTACT</span>
+    <h2 class="photo-contact-title">让我们创造<br><em>一些美好</em></h2>
+    <p class="photo-contact-desc">有拍摄需求、合作邀约，或只是想聊聊光影？欢迎联系我。</p>
+    <a class="photo-email" href="mailto:hello@lumina.photo">hello@lumina.photo</a>
+    <div class="photo-socials">
+      <a href="#" target="_blank" rel="noopener">Instagram</a>
+      <a href="#" target="_blank" rel="noopener">微博</a>
+      <a href="#" target="_blank" rel="noopener">图虫</a>
+      <a href="#" target="_blank" rel="noopener">小红书</a>
+    </div>
+  </div>
+</section>
+
+<!-- 博客入口 & 最近文章 -->
+<section class="photo-section blog-section" id="blog">
+  <div class="photo-section-head">
+    <span class="photo-label">04 / JOURNAL</span>
+    <h2 class="photo-section-title">文字随笔</h2>
+    <p class="photo-section-desc">镜头之外，也写点文字。记录生活、思考与旅途。</p>
+  </div>
+
+  <div class="blog-preview-list">
+    {{ range first 3 (sort .Site.RegularPages "Date" "desc") }}
+    <a class="blog-preview-card" href="{{ .RelPermalink }}">
+      <div class="blog-preview-meta">
+        {{ if not .Date.IsZero }}<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>{{ end }}
+        {{ range .Params.tags }}<span class="tag">{{ . }}</span>{{ end }}
+      </div>
+      <h3 class="blog-preview-title">{{ .Title }}</h3>
+      <p class="blog-preview-excerpt">{{ with .Description }}{{ . }}{{ else }}{{ .Summary }}{{ end }}</p>
+      <span class="blog-preview-more">阅读全文 →</span>
+    </a>
+    {{ else }}
+    <p class="empty">还没有文章，去 PagesCMS 后台发布第一篇吧。</p>
+    {{ end }}
+  </div>
+
+  <div class="blog-all-wrap">
+    <a class="photo-btn blog-all-btn" href="{{ "posts/" | relURL }}">进入博客 · 查看全部文章 <span>→</span></a>
+  </div>
+</section>
+{{ end }}

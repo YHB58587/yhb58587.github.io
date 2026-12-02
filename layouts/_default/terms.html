@@ -1,0 +1,15 @@
+{{ define "main" }}
+<section class="section page-section">
+  <div class="section-head">
+    <span class="section-label">TAGS / 标签</span>
+    <h2 class="section-title">{{ .Title }}</h2>
+  </div>
+  <div class="tag-cloud">
+    {{ range .Data.Terms.Alphabetical }}
+    <a class="tag-large" href="{{ .Page.RelPermalink }}">{{ .Page.Title }} <span>{{ .Count }}</span></a>
+    {{ else }}
+    <p class="empty">还没有标签。</p>
+    {{ end }}
+  </div>
+</section>
+{{ end }}
