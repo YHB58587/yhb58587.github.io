@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>分析图底图 · 规划出图工具</title>
+<meta name="description" content="风格化地图底图网页工具：区位分析图、城市肌理图、用地示意图出图。">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<!-- 图标库 -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="M10 4a6 6 0 1 0 3.9 10.6l4.8 4.7 1.4-1.4-4.7-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></symbol>
+  <symbol id="i-style" viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0 0 18h1.5a1.5 1.5 0 0 0 0-3H13a2 2 0 0 1 0-4h5a4 4 0 0 0 4-4c0-3.9-4.5-7-10-7zm-4.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm3-4a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm5 0a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6a2.5 2.5 0 0 1 0 5.5z"/></symbol>
+  <symbol id="i-frame" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></symbol>
+  <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M4 16.5 15.5 5 19 8.5 7.5 20 4 16.5zm3.2-.7 1.4 1.4 1.1-1.1-1.4-1.4 1.1-1.1 1.4 1.4 1.1-1.1-1.4-1.4 1.1-1.1 1.4 1.4 1.1-1.1-1.4-1.4 1.1-1.1 1.4 1.4 1.4-1.4-1.4-1.4 1.4-1.4-1.4-1.4L4.3 14l1.1 1.1 1.1-1.1 1.4 1.4-1.1 1.1 1.4 1.4z"/></symbol>
+  <symbol id="i-area" viewBox="0 0 24 24"><path d="M12 3 3 20h18L12 3zm0 4.6 5.6 10.4H6.4L12 7.6z"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M6 6h12v2H8.8l1.1 1.1-1.4 1.4L6.2 7.2 6 6zm3 5h9v2h-9v-2zm0 4h7v2h-7v-2zM3 3h18v2H3V3z"/></symbol>
+  <symbol id="i-view" viewBox="0 0 24 24"><path d="m12 4 9 5-9 5-9-5 9-5zm0 7.2 6.2-3.4L12 6.8 5.8 7.8 12 11.2zM3 13l9 5 9-5-1.9-1L12 16 4.9 12 3 13zm0 4 9 5 9-5-1.9-1L12 20l-7.1-4-1.9 1z"/></symbol>
+  <symbol id="i-setting" viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm0 2a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm9-3.2-2 .8a7.8 7.8 0 0 0-1.4-2.4l.9-1.9-2.2-1.4-1.5 1.5a7.9 7.9 0 0 0-2.8-.8L12.5 1h-2.6l-.5 2.6a7.9 7.9 0 0 0-2.8.8L5.1 2.9 2.9 4.3l.9 1.9A7.8 7.8 0 0 0 2.4 8.6l-2 .8v2.6l2 .8a7.8 7.8 0 0 0 1.4 2.4l-.9 1.9 2.2 1.4 1.5-1.5a7.9 7.9 0 0 0 2.8.8l.5 2.6h2.6l.5-2.6a7.9 7.9 0 0 0 2.8-.8l1.5 1.5 2.2-1.4-.9-1.9a7.8 7.8 0 0 0 1.4-2.4l2-.8V6.8z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M11 3h2v10l3.5-3.5 1.4 1.4L12 17.3l-5.9-6.4 1.4-1.4L11 13V3zM4 19h16v2H4v-2z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4V4zm10 0h6v6h-2V6h-4V4zM4 14h2v4h4v2H4v-6zm14 0h2v6h-6v-2h4v-4z"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m12 10.6 5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3-5.3-5.3 1.4-1.4 5.3 5.3z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m9.6 16.2-4.8-4.8 1.4-1.4 3.4 3.4 8.2-8.2 1.4 1.4-9.6 9.6z"/></symbol>
+</svg>
+
+<!-- 调色矩阵滤镜：由 JS 动态更新 feColorMatrix（RGB 通道 + 8 色定向饱和度） -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="tune-matrix" color-interpolation-filters="sRGB">
+    <feColorMatrix id="tune-mat" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 1 0"/>
+  </filter>
+</svg>
+
+<div id="app">
+  <!-- 左侧工具栏 -->
+  <aside id="rail" aria-label="工具">
+    <div class="rail-logo" title="分析图底图">设</div>
+    <button class="rail-btn" data-action="search" title="搜索定位"><svg><use href="#i-search"/></svg></button>
+    <button class="rail-btn is-active" data-action="style" title="底图风格"><svg><use href="#i-style"/></svg></button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn" data-action="marker" title="区位标点"><svg><use href="#i-pin"/></svg></button>
+    <button class="rail-btn" data-action="frame" title="框选下载"><svg><use href="#i-frame"/></svg></button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn" data-action="rule" title="测距"><svg><use href="#i-ruler"/></svg></button>
+    <button class="rail-btn" data-action="area" title="测面积"><svg><use href="#i-area"/></svg></button>
+    <button class="rail-btn" data-action="clear-measure" title="清除测量"><svg><use href="#i-clear"/></svg></button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn" data-action="view" title="2D / 3D"><svg><use href="#i-view"/></svg></button>
+    <button class="rail-btn" data-action="export" title="导出当前视图"><svg><use href="#i-download"/></svg></button>
+    <div class="rail-spacer"></div>
+    <button class="rail-btn" data-action="setting" title="设置"><svg><use href="#i-setting"/></svg></button>
+    <button class="rail-btn" data-action="fullscreen" title="全屏"><svg><use href="#i-full"/></svg></button>
+  </aside>
+
+  <!-- 主工作区 -->
+  <main id="stage">
+    <header id="topbar">
+      <div class="brand">分析图底图 <span>网页版</span></div>
+      <form id="search-form" class="search-form">
+        <svg class="search-icon"><use href="#i-search"/></svg>
+        <input id="search-input" type="text" placeholder="搜索城市或地点，如：上海 外滩" autocomplete="off">
+        <button type="submit" id="search-btn">定位</button>
+      </form>
+      <div id="suggest" class="suggest" hidden></div>
+      <div class="top-actions">
+        <button class="ghost-btn" data-action="view" id="view-mode-btn">2D 视角</button>
+        <button class="ghost-btn" data-action="export">导出大图</button>
+      </div>
+    </header>
+
+    <div id="map-wrap">
+      <div id="map"></div>
+      <div id="map-placeholder">
+        <div class="ph-card">
+          <div class="ph-mark">设</div>
+          <h2>先填入你自己的高德 Key</h2>
+          <p>本工具不内置任何账号密钥，底图由你自己的高德 Key 提供。个人开发者免费申请，填入 Key + 安全密钥即可使用全部配色与出图功能；信息只保存在你自己的浏览器里。</p>
+          <button id="ph-config" class="primary-btn">填写我的 Key</button>
+          <p class="ph-note"><a href="https://lbs.amap.com/dev/key/app" target="_blank" rel="noopener">前往高德开放平台申请 Key →</a></p>
+        </div>
+      </div>
+
+      <!-- 浮动工具面板 -->
+      <section id="tool-panel" class="tool-panel" hidden>
+        <button class="tool-panel-close" data-action="close-panel" title="关闭"><svg><use href="#i-close"/></svg></button>
+
+        <!-- 框选 -->
+        <div class="tool-pane" data-pane="frame" hidden>
+          <h3>框选下载</h3>
+          <button id="draw-frame" class="wide-btn">在地图上绘制下载范围</button>
+          <p class="hint">点击后按住鼠标左键拖出矩形，可拖动、缩放。</p>
+          <button id="clear-frame" class="wide-btn btn-sub">清除框选</button>
+          <div class="pane-title">整理为常用画幅比例</div>
+          <div id="ratio-grid" class="ratio-grid"></div>
+          <textarea id="frame-coords" class="coords" readonly placeholder="绘制后显示四至坐标"></textarea>
+          <div class="btn-row">
+            <button id="save-frame" class="mini-btn">保存当前框</button>
+            <button id="restore-frame" class="mini-btn">恢复已存框</button>
+          </div>
+          <label class="check"><input type="checkbox" id="frame-markers" checked> 图片中显示区位标点</label>
+          <label class="check"><input type="checkbox" id="frame-labels" checked> 图片中显示标点文字</label>
+          <button id="download-frame" class="wide-btn btn-danger">下载框选超清图</button>
+        </div>
+
+        <!-- 标点 -->
+        <div class="tool-pane" data-pane="marker" hidden>
+          <h3>区位标点</h3>
+          <div class="btn-row">
+            <button id="add-marker" class="mini-btn">在地图上加点</button>
+            <button id="clear-markers" class="mini-btn btn-danger">清空标点</button>
+          </div>
+          <label class="check"><input type="checkbox" id="export-markers" checked> 下载图片时显示标点</label>
+          <label class="check"><input type="checkbox" id="export-labels" checked> 下载图片时显示文字</label>
+          <div class="scale-row">
+            <label>符号 <select id="symbol-scale"><option value="1">1倍</option><option value="1.5">1.5倍</option><option value="2" selected>2倍</option><option value="3">3倍</option></select></label>
+            <label>文字 <select id="label-scale"><option value="1">1倍</option><option value="1.5">1.5倍</option><option value="2" selected>2倍</option><option value="3">3倍</option></select></label>
+          </div>
+          <div id="marker-list" class="marker-list"></div>
+          <div id="marker-editor" class="marker-editor" hidden>
+            <input id="marker-text" maxlength="60" placeholder="标注文字">
+            <div class="editor-row">
+              <label>颜色 <input id="marker-color" type="color" value="#ef4444"></label>
+              <label>大小 <select id="marker-size"><option value="16">小</option><option value="22" selected>中</option><option value="30">大</option></select></label>
+            </div>
+            <div class="editor-row">
+              <label>符号 <select id="marker-shape">
+                <option value="pin">图钉</option><option value="circle">圆点</option>
+                <option value="ring">空心圆</option><option value="square">方块</option><option value="diamond">菱形</option>
+              </select></label>
+            </div>
+            <div class="btn-row">
+              <button id="apply-marker" class="mini-btn">应用</button>
+              <button id="delete-marker" class="mini-btn btn-danger">删除此点</button>
+            </div>
+          </div>
+          <p class="hint">单击已有标点可编辑文字、颜色、大小；标点可拖动。</p>
+        </div>
+
+        <!-- 测量 -->
+        <div class="tool-pane" data-pane="measure" hidden>
+          <h3 id="measure-title">测距 / 测面积</h3>
+          <p class="hint" id="measure-hint">在地图上依次点击，双击结束绘制。</p>
+          <div class="btn-row">
+            <button id="measure-rule" class="mini-btn">测距</button>
+            <button id="measure-area" class="mini-btn">测面积</button>
+          </div>
+          <button id="clear-measure" class="wide-btn btn-sub">清除测量结果</button>
+          <div id="measure-result" class="measure-result"></div>
+        </div>
+      </section>
+
+      <div id="toast" class="toast" hidden></div>
+    </div>
+
+    <footer id="statusbar">
+      <span id="status-pos">—</span>
+      <span id="status-zoom">缩放 —</span>
+      <span id="status-view">视角 2D</span>
+      <span class="grow"></span>
+      <span>底图来源：高德地图 · 网页版</span>
+    </footer>
+  </main>
+
+  <!-- 右侧风格面板 -->
+  <aside id="style-panel" aria-label="底图风格">
+    <div class="sp-head">
+      <div><strong>底图风格</strong><small>30 套配色</small></div>
+      <button class="sp-collapse" data-action="style" title="收起">›</button>
+    </div>
+    <div class="sp-tabs">
+      <button class="sp-tab is-active" data-group="custom">规划云配色</button>
+      <button class="sp-tab" data-group="official">高德官方</button>
+      <button class="sp-tab" data-group="tune">手动调色</button>
+    </div>
+    <div id="style-list" class="style-list"></div>
+
+    <!-- 手动调色面板 -->
+    <div id="tune-panel" class="tune-panel" hidden>
+      <div class="tune-sec">
+        <div class="tune-title">全局滤镜 <button id="fx-reset" class="mini-link">重置</button></div>
+        <div class="slider-row"><label>色相 <span data-val="hue">0°</span></label><input type="range" id="fx-hue" min="0" max="360" value="0"></div>
+        <div class="slider-row"><label>饱和度 <span data-val="sat">100%</span></label><input type="range" id="fx-sat" min="0" max="200" value="100"></div>
+        <div class="slider-row"><label>亮度 <span data-val="bri">100%</span></label><input type="range" id="fx-bri" min="50" max="150" value="100"></div>
+        <div class="slider-row"><label>对比度 <span data-val="con">100%</span></label><input type="range" id="fx-con" min="50" max="200" value="100"></div>
+        <div class="slider-row"><label>灰度 <span data-val="gray">0%</span></label><input type="range" id="fx-gray" min="0" max="100" value="0"></div>
+        <div class="slider-row"><label>反相 <span data-val="invert">0%</span></label><input type="range" id="fx-invert" min="0" max="100" value="0"></div>
+        <div class="slider-row"><label>复古 <span data-val="sepia">0%</span></label><input type="range" id="fx-sepia" min="0" max="100" value="0"></div>
+        <div class="tune-subtitle">色彩通道 <span>单独调红 / 绿 / 蓝</span></div>
+        <div class="slider-row"><label>红色 <span data-val="cr">0</span></label><input type="range" id="fx-cr" min="-100" max="100" value="0"></div>
+        <div class="slider-row"><label>绿色 <span data-val="cg">0</span></label><input type="range" id="fx-cg" min="-100" max="100" value="0"></div>
+        <div class="slider-row"><label>蓝色 <span data-val="cb">0</span></label><input type="range" id="fx-cb" min="-100" max="100" value="0"></div>
+      </div>
+      <div class="tune-sec">
+        <div class="tune-title">分色饱和度 <button id="hue-reset" class="mini-link">重置</button></div>
+        <div class="hue-grid">
+          <div class="slider-row"><label><i class="hue-dot" style="background:#ef4444"></i>红色 <span data-val="hr">0</span></label><input type="range" id="fx-hr" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#f97316"></i>橙色 <span data-val="ho">0</span></label><input type="range" id="fx-ho" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#eab308"></i>黄色 <span data-val="hy">0</span></label><input type="range" id="fx-hy" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#22c55e"></i>绿色 <span data-val="hg">0</span></label><input type="range" id="fx-hg" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#4ade80"></i>浅绿 <span data-val="hl">0</span></label><input type="range" id="fx-hl" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#3b82f6"></i>蓝色 <span data-val="hb">0</span></label><input type="range" id="fx-hb" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#a855f7"></i>紫色 <span data-val="hp">0</span></label><input type="range" id="fx-hp" min="-100" max="100" value="0"></div>
+          <div class="slider-row"><label><i class="hue-dot" style="background:#ec4899"></i>洋红 <span data-val="hm">0</span></label><input type="range" id="fx-hm" min="-100" max="100" value="0"></div>
+        </div>
+        <p class="hint">每个滑块只增强对应色系，负值降低饱和度；中性灰不受影响。</p>
+      </div>
+      <div class="tune-sec">
+        <div class="tune-title">要素配色 <button id="color-reset" class="mini-link">重置</button></div>
+        <div class="color-grid">
+          <label>背景 <input type="color" id="c-bg" value="#e8efd9"></label>
+          <label>道路 <input type="color" id="c-road" value="#ffffff"></label>
+          <label>建筑 <input type="color" id="c-building" value="#e0e4dc"></label>
+          <label>水系 <input type="color" id="c-water" value="#a9d7f2"></label>
+          <label>绿地 <input type="color" id="c-green" value="#d4e6c8"></label>
+          <label>边界 <input type="color" id="c-boundary" value="#c3cfb4"></label>
+        </div>
+        <button id="apply-colors" class="wide-btn">应用要素配色</button>
+        <p class="hint">要素配色通过高德自定义样式实现；若你的 Key 不支持，可只用上方滤镜调色。</p>
+      </div>
+      <div class="tune-sec">
+        <div class="tune-title">我的配色方案</div>
+        <div class="btn-row">
+          <input type="text" id="plan-name" class="plan-name" placeholder="方案名称">
+          <button id="save-plan" class="mini-btn">保存</button>
+        </div>
+        <div id="plan-list" class="plan-list"></div>
+      </div>
+    </div>
+    <div class="sp-section">
+      <div class="sp-section-title">地图要素</div>
+      <label class="switch"><input type="checkbox" id="f-region" checked><span></span>区域</label>
+      <label class="switch"><input type="checkbox" id="f-road" checked><span></span>道路</label>
+      <label class="switch"><input type="checkbox" id="f-building" checked><span></span>建筑</label>
+      <label class="switch"><input type="checkbox" id="f-poi" checked><span></span>POI 图标</label>
+      <label class="switch"><input type="checkbox" id="f-text" checked><span></span>地名文字层</label>
+      <div class="text-sub" id="text-sub">
+        <label class="switch" title="高德地图无行政地名单独开关，由上方总开关统一控制"><input type="checkbox" id="f-text-admin" checked disabled><span></span>行政地名 <em class="sub-tag">随总开关</em></label>
+        <label class="switch" title="即时生效；高德会把道路线与道路名称一起隐藏"><input type="checkbox" id="f-text-road" checked><span></span>道路名称</label>
+        <label class="switch" title="即时生效；高德会把 POI 图标与名称一起隐藏"><input type="checkbox" id="f-text-poi" checked><span></span>兴趣点名称</label>
+        <p class="hint" id="text-sub-hint">道路名称 / 兴趣点名称即时生效；行政地名高德无单独接口，请用总开关控制。</p>
+      </div>
+    </div>
+    <div class="sp-foot">风格切换保持当前视野</div>
+  </aside>
+  <button id="style-reopen" class="style-reopen" data-action="style" title="展开风格面板">‹</button>
+</div>
+
+<!-- 配置弹窗 -->
+<div id="config-modal" class="modal" hidden>
+  <div class="modal-card">
+    <button class="modal-close" data-action="close-config"><svg><use href="#i-close"/></svg></button>
+    <h2>配置高德地图</h2>
+    <p class="modal-desc">本工具不内置任何账号密钥。请填写你自己的高德 Key 与安全密钥，信息只保存在当前浏览器，不会上传到任何服务器。</p>
+    <label>Key（Web端 JS API）<input id="cfg-key" placeholder="在此粘贴 Key"></label>
+    <label>安全密钥 securityJsCode<input id="cfg-secret" placeholder="与 Key 配套的安全密钥"></label>
+    <label>自定义样式 ID（可选）<input id="cfg-style" placeholder="填入后优先使用此样式"></label>
+    <div class="modal-actions">
+      <button id="cfg-save" class="primary-btn">保存并加载地图</button>
+      <button id="cfg-cancel" class="ghost-btn">取消</button>
+    </div>
+    <p class="modal-note">申请地址：<a href="https://lbs.amap.com/dev/key/app" target="_blank" rel="noopener">lbs.amap.com/dev/key/app</a>。创建 Key 时选择「Web端(JS API)」，域名白名单填 <code>*</code>（本站是公开博客，填 localhost 会导致地图无法加载）。商用请遵守高德开放平台服务条款。</p>
+  </div>
+</div>
+
+<script src="assets/config.js"></script>
+<script src="assets/html2canvas.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
