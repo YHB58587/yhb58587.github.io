@@ -70,33 +70,4 @@
     </div>
   </div>
 </section>
-
-<!-- 博客入口 & 最近文章 -->
-<section class="photo-section blog-section" id="blog">
-  <div class="photo-section-head">
-    <span class="photo-label">04 / JOURNAL</span>
-    <h2 class="photo-section-title">文字随笔</h2>
-    <p class="photo-section-desc">镜头之外，也写点文字。记录生活、思考与旅途。</p>
-  </div>
-
-  <div class="blog-preview-list">
-    {{ range first 3 (sort .Site.RegularPages "Date" "desc") }}
-    <a class="blog-preview-card" href="{{ .RelPermalink }}">
-      <div class="blog-preview-meta">
-        {{ if not .Date.IsZero }}<time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "2006-01-02" }}</time>{{ end }}
-        {{ range .Params.tags }}<span class="tag">{{ . }}</span>{{ end }}
-      </div>
-      <h3 class="blog-preview-title">{{ .Title }}</h3>
-      <p class="blog-preview-excerpt">{{ with .Description }}{{ . }}{{ else }}{{ .Summary }}{{ end }}</p>
-      <span class="blog-preview-more">阅读全文 →</span>
-    </a>
-    {{ else }}
-    <p class="empty">还没有文章，去 PagesCMS 后台发布第一篇吧。</p>
-    {{ end }}
-  </div>
-
-  <div class="blog-all-wrap">
-    <a class="photo-btn blog-all-btn" href="{{ "posts/" | relURL }}">进入博客 · 查看全部文章 <span>→</span></a>
-  </div>
-</section>
 {{ end }}
