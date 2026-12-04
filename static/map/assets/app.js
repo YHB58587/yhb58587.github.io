@@ -21,6 +21,7 @@
     mouseTool: null,
     key: '',
     secret: '',
+    staticKey: '',
     sid: '99',
     customStyle: '',
     currentFx: 'none',
@@ -63,6 +64,7 @@
         var c = JSON.parse(raw);
         state.key = c.key || '';
         state.secret = c.secret || '';
+        state.staticKey = c.staticKey || '';
         state.sid = c.sid || window.DEFAULT_STYLE_SID;
         state.customStyle = c.customStyle || '';
       }
@@ -87,7 +89,8 @@
   function saveConfig() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        key: state.key, secret: state.secret, sid: state.sid, customStyle: state.customStyle
+        key: state.key, secret: state.secret, staticKey: state.staticKey,
+        sid: state.sid, customStyle: state.customStyle
       }));
     } catch (e) { /* ignore */ }
   }
@@ -96,6 +99,7 @@
     $('#cfg-key').value = state.key;
     $('#cfg-secret').value = state.secret;
     $('#cfg-style').value = state.customStyle;
+    if ($('#cfg-static-key')) $('#cfg-static-key').value = state.staticKey;
     $('#config-modal').hidden = false;
   }
 
@@ -109,9 +113,11 @@
     var key = $('#cfg-key').value.trim();
     var secret = $('#cfg-secret').value.trim();
     var customStyle = $('#cfg-style').value.trim();
+    var staticKey = $('#cfg-static-key') ? $('#cfg-static-key').value.trim() : '';
     if (!key) { toast('请先填写高德 Key'); return; }
     state.key = key;
     state.secret = secret;
+    state.staticKey = staticKey;
     state.customStyle = customStyle;
     saveConfig();
     closeConfig();
@@ -1027,94 +1033,209 @@
 
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  // 判断画布是否几乎纯白（用于检测离屏 WebGL 是否真的渲染出内容）
+  function isMostlyBlank(canvas) {
+    try {
+      var c = canvas.getContext('2d');
+      var pts = [[0.2,0.2],[0.5,0.2],[0.8,0.2],[0.2,0.5],[0.5,0.5],[0.8,0.5],[0.2,0.8],[0.5,0.8],[0.8,0.8]];
+      var nonWhite = 0;
+      pts.forEach(function (p) {
+        var d = c.getImageData(Math.floor(canvas.width * p[0]), Math.floor(canvas.height * p[1]), 1, 1).data;
+        if (d[0] < 245 || d[1] < 245 || d[2] < 245) nonWhite++;
+      });
+      return nonWhite <= 1; // 9 个采样点几乎全白 → 判定空白
+    } catch (e) { return false; } // 读不到（跨域污染）时按成功处理
+  }
+
+  // 等待指定地图实例的瓦片加载完成（tilesloaded + 最小/最大时限兜底）
+  function waitMapReady(map, minMs, maxMs) {
+    return new Promise(function (resolve) {
+      var start = Date.now(), settled = false;
+      function finish() {
+        if (settled) return;
+        if (Date.now() - start < minMs) { setTimeout(finish, minMs - (Date.now() - start)); return; }
+        settled = true;
+        clearTimeout(timer);
+        try { map.off('tilesloaded', finish); } catch (e) {}
+        resolve();
+      }
+      var timer = setTimeout(finish, maxMs);
+      try { map.on('tilesloaded', finish); } catch (e) {}
+    });
+  }
+
+  /* ============ 高清导出：高德静态图 API（真实高清，范围精确） ============
+     静态图由服务端按 location + 整数 zoom 出图，scale=2 得到真实高清瓦片，
+     不存在离屏 WebGL 实例的范围漂移问题。配色/标点/滤镜在前端 canvas 烘焙。 */
+  var STATIC_MAX_SIZE = 1024;             // 静态图 size 单维上限
+  var TILE = 256;
+
+  // 墨卡托投影下，计算给定地理跨度在指定像素宽、指定 zoom 下能覆盖多少像素。
+  function spanPixelsAtZoom(spanLng, zoom) {
+    return spanLng / 360 * TILE * Math.pow(2, zoom);
+  }
+  // 计算静态图请求参数：让 bounds 尽量铺满 size 像素，返回最合适的整数 zoom。
+  // scale=2 会自动把 zoom+1 且像素翻倍，所以这里按「请求 zoom」算，最终显示等价于 zoom+1。
+  function calcStaticParams(boundsSW, boundsNE, targetW, targetH) {
+    var spanLng = boundsNE[0] - boundsSW[0];
+    var spanLat = boundsNE[1] - boundsSW[1];
+    var centerLng = (boundsSW[0] + boundsNE[0]) / 2;
+    var centerLat = (boundsSW[1] + boundsNE[1]) / 2;
+    // size 按目标宽高比缩放到 <= STATIC_MAX_SIZE
+    var ratio = targetW / targetH;
+    var sw = STATIC_MAX_SIZE, sh = STATIC_MAX_SIZE;
+    if (ratio >= 1) { sh = Math.max(1, Math.round(sw / ratio)); }
+    else { sw = Math.max(1, Math.round(sh * ratio)); }
+    // 请求 zoom：scale=2 时返回像素 sw*2、渲染 zoom=reqZoom+1。
+    // 覆盖跨度 = (sw*2)/(TILE*2^(reqZoom+1))*360 = sw*360/(TILE*2^reqZoom)。
+    // 令其 == spanLng  =>  2^reqZoom = sw*360/(spanLng*TILE)  =>  reqZoom = log2(sw*360/(spanLng*TILE))
+    var ideal = Math.log2(sw * 360 / (spanLng * TILE));
+    // 关键：用 floor 保证覆盖范围 >= 目标（round 可能缺边）。
+    // 多出的部分在前端用中心裁剪精确校准回目标范围，保留真实渲染像素。
+    var zoom = Math.floor(ideal);
+    zoom = Math.max(1, Math.min(17, zoom));
+    // 覆盖比 = 2^(ideal - zoom)，裁剪保留比例 = 1/覆盖比
+    var cropRatio = 1 / Math.pow(2, ideal - zoom);
+    if (cropRatio > 1) cropRatio = 1;
+    return { centerLng: centerLng, centerLat: centerLat, sw: sw, sh: sh,
+             zoom: zoom, ideal: ideal, cropRatio: cropRatio };
+  }
+
+  // 用 fetch 拉取静态图并画到 canvas（CORS 已开放）
+  function fetchStaticCanvas(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (blob) {
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        var objectUrl = URL.createObjectURL(blob);
+        img.onload = function () {
+          var cv = document.createElement('canvas');
+          cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+          cv.getContext('2d').drawImage(img, 0, 0);
+          URL.revokeObjectURL(objectUrl);
+          resolve(cv);
+        };
+        img.onerror = function () { URL.revokeObjectURL(objectUrl); reject(new Error('图片解码失败')); };
+        img.src = objectUrl;
+      });
+    });
+  }
+
+  // 按给定比例对画布做中心裁剪（用于把静态图的整数 zoom 覆盖精确校准到目标范围）
+  function centerCrop(source, ratio) {
+    if (ratio >= 0.999) return source;
+    var cw = Math.max(1, Math.round(source.width * ratio));
+    var ch = Math.max(1, Math.round(source.height * ratio));
+    var out = document.createElement('canvas');
+    out.width = cw; out.height = ch;
+    var ctx = out.getContext('2d');
+    var sx = (source.width - cw) / 2, sy = (source.height - ch) / 2;
+    ctx.drawImage(source, sx, sy, cw, ch, 0, 0, cw, ch);
+    return out;
+  }
+
+  // 组装静态图 URL（含标点，标点最大 10 个）
+  function buildStaticUrl(cfg, markers) {
+    var url = 'https://restapi.amap.com/v3/staticmap?location=' +
+      cfg.centerLng.toFixed(6) + ',' + cfg.centerLat.toFixed(6) +
+      '&zoom=' + cfg.zoom + '&size=' + cfg.sw + '*' + cfg.sh + '&scale=2' +
+      '&key=' + encodeURIComponent(state.staticKey);
+    var showMk = $('#frame-markers') && $('#frame-markers').checked;
+    var showLb = $('#frame-labels') && $('#frame-labels').checked;
+    if (showMk && markers && markers.length) {
+      var groups = {};
+      markers.slice(0, 10).forEach(function (m) {
+        var color = (m.color || '#ef4444').replace('#', '0x').toUpperCase();
+        var label = showLb && m.text ? String(m.text).charAt(0) : '';
+        var key = 'mid,' + color + ',' + label;
+        (groups[key] = groups[key] || []).push(m.lng.toFixed(6) + ',' + m.lat.toFixed(6));
+      });
+      var parts = Object.keys(groups).map(function (k) { return k + ':' + groups[k].join(';'); });
+      if (parts.length) url += '&markers=' + encodeURIComponent(parts.join('|'));
+    }
+    return url;
+  }
+
+  // 把 CSS 滤镜 + 调色矩阵烘焙进 canvas（供静态图与回退截图共用）
+  function bakeFilters(canvas) {
+    var cssFx = (state.currentFx || '').replace(/url\(#tune-matrix\)/g, '').replace(/\s+/g, ' ').trim();
+    var hasChannel = (state.currentFx || '').indexOf('url(#tune-matrix)') >= 0;
+    if ((!cssFx || cssFx === 'none') && !hasChannel) return canvas;
+    var out = document.createElement('canvas');
+    out.width = canvas.width; out.height = canvas.height;
+    var ctx = out.getContext('2d');
+    if (cssFx && cssFx !== 'none') { ctx.filter = cssFx; ctx.drawImage(canvas, 0, 0); ctx.filter = 'none'; }
+    else { ctx.drawImage(canvas, 0, 0); }
+    if (hasChannel) {
+      try {
+        var m = window.buildTuneMatrix(state.fxParams).split(/\s+/).map(Number);
+        var img = ctx.getImageData(0, 0, out.width, out.height), d = img.data;
+        for (var i = 0; i < d.length; i += 4) {
+          var r = d[i], g = d[i + 1], b = d[i + 2];
+          d[i]     = Math.max(0, Math.min(255, m[0] * r + m[1] * g + m[2] * b + m[4] * 255));
+          d[i + 1] = Math.max(0, Math.min(255, m[5] * r + m[6] * g + m[7] * b + m[9] * 255));
+          d[i + 2] = Math.max(0, Math.min(255, m[10] * r + m[11] * g + m[12] * b + m[14] * 255));
+        }
+        ctx.putImageData(img, 0, 0);
+      } catch (e) {}
+    }
+    return out;
+  }
+
   async function exportImage(useFrame) {
     if (!state.map) { toast('请先配置并加载地图'); return; }
     if (useFrame && !state.rect) { toast('请先在地图上绘制框选范围'); return; }
     toast('正在生成图片…');
 
     var el = $('#map');
-    var oldW = el.style.width, oldH = el.style.height;
-    var oldCenter = state.map.getCenter();
-    var oldZoom = state.map.getZoom();
+    var cssW = el.clientWidth, cssH = el.clientHeight;
 
-    try {
-      var targetW, targetH;
-      if (useFrame) {
-        var ratio = state.ratio === 'free' ? null : parseFloat(state.ratio);
-        var baseW = 1400;
-        targetW = baseW;
-        targetH = ratio ? Math.round(baseW / ratio) : Math.round(el.clientHeight * baseW / el.clientWidth);
-        // 限制极端比例导致的超大画布
-        if (targetH > 3000) { targetH = 3000; targetW = Math.round(targetH * ratio); }
-        el.style.width = targetW + 'px';
-        el.style.height = targetH + 'px';
-        state.map.resize();
-        var b = state.rect.getBounds();
-        try { state.map.fitBounds(b, { padding: [8, 8, 8, 8] }); }
-        catch (e) { try { state.map.setBounds(b); } catch (e2) { /* ignore */ } }
-      } else {
-        targetW = el.clientWidth;
-        targetH = el.clientHeight;
-      }
-
-      setExportDecor(true);
-      await wait(650);
-      var scale = 2;
-      var canvas = await html2canvas(el, {
-        backgroundColor: '#ffffff',
-        scale: scale,
-        useCORS: true,
-        allowTaint: false,
-        logging: false,
-        width: targetW,
-        height: targetH,
-        windowWidth: targetW,
-        windowHeight: targetH
-      });
-      // 把 CSS 滤镜 + 调色矩阵烘焙进导出图片（矩阵仅在滤镜链确实启用时应用）
-      var cssFx = (state.currentFx || '').replace(/url\(#tune-matrix\)/g, '').replace(/\s+/g, ' ').trim();
-      var hasChannel = (state.currentFx || '').indexOf('url(#tune-matrix)') >= 0;
-      if ((cssFx && cssFx !== 'none') || hasChannel) {
-        var out = document.createElement('canvas');
-        out.width = canvas.width;
-        out.height = canvas.height;
-        var ctx = out.getContext('2d');
-        if (cssFx && cssFx !== 'none') {
-          ctx.filter = cssFx;
-          ctx.drawImage(canvas, 0, 0);
-          ctx.filter = 'none';
-        } else {
-          ctx.drawImage(canvas, 0, 0);
-        }
-        if (hasChannel) {
-          try {
-            var m = window.buildTuneMatrix(state.fxParams).split(/\s+/).map(Number);
-            var img = ctx.getImageData(0, 0, out.width, out.height);
-            var d = img.data;
-            for (var i = 0; i < d.length; i += 4) {
-              var r = d[i], g = d[i + 1], b = d[i + 2];
-              d[i]     = Math.max(0, Math.min(255, m[0] * r + m[1] * g + m[2] * b + m[4] * 255));
-              d[i + 1] = Math.max(0, Math.min(255, m[5] * r + m[6] * g + m[7] * b + m[9] * 255));
-              d[i + 2] = Math.max(0, Math.min(255, m[10] * r + m[11] * g + m[12] * b + m[14] * 255));
-            }
-            ctx.putImageData(img, 0, 0);
-          } catch (e) { /* 画布被跨域瓦片污染时跳过通道烘焙 */ }
-        }
-        canvas = out;
-      }
-      var name = '分析图底图_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png';
-      downloadCanvas(canvas, name);
-      toast('已导出 PNG（长边约 ' + Math.max(canvas.width, canvas.height) + 'px）');
-    } catch (e) {
-      toast('导出失败：' + (e.message || e));
-    } finally {
-      setExportDecor(false);
-      el.style.width = oldW;
-      el.style.height = oldH;
-      state.map.resize();
-      state.map.setCenter(oldCenter);
-      state.map.setZoom(oldZoom);
+    // 取地理范围：当前视图 = 主图 bounds；框选 = 框选矩形 bounds
+    var boundsArr;
+    if (useFrame) {
+      var b = state.rect.getBounds();
+      boundsArr = [[b.getSouthWest().getLng(), b.getSouthWest().getLat()],
+                   [b.getNorthEast().getLng(), b.getNorthEast().getLat()]];
+    } else {
+      var mb = state.map.getBounds();
+      boundsArr = [[mb.getSouthWest().getLng(), mb.getSouthWest().getLat()],
+                   [mb.getNorthEast().getLng(), mb.getNorthEast().getLat()]];
     }
+    var targetW = cssW, targetH = cssH;
+    if (useFrame) {
+      var ratio = state.ratio === 'free' ? null : parseFloat(state.ratio);
+      targetW = 1400;
+      targetH = ratio ? Math.round(1400 / ratio) : Math.round(cssH * 1400 / cssW);
+    }
+
+    // 回退方案：主图当前视野的直接 2x 截图（范围 100% 与预览一致）
+    async function fallbackShot() {
+      return await html2canvas(el, {
+        backgroundColor: '#ffffff', scale: 2, useCORS: true, allowTaint: false, logging: false,
+        width: cssW, height: cssH, windowWidth: cssW, windowHeight: cssH
+      });
+    }
+
+    var canvas = null, usedStatic = false;
+    if (state.staticKey) {
+      try {
+        var cfg = calcStaticParams(boundsArr[0], boundsArr[1], targetW, targetH);
+        var url = buildStaticUrl(cfg, state.markers);
+        canvas = await fetchStaticCanvas(url);
+        canvas = centerCrop(canvas, cfg.cropRatio);
+        usedStatic = true;
+      } catch (e) {
+        canvas = null; // 失败走回退
+      }
+    }
+    if (!canvas) canvas = await fallbackShot();
+
+    canvas = bakeFilters(canvas);
+    var name = '分析图底图_' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.png';
+    downloadCanvas(canvas, name);
+    toast((usedStatic ? '已用静态图导出高清 PNG（' : '已导出 PNG（') + canvas.width + '×' + canvas.height + '）');
   }
 
   /* ---------- 启动 ---------- */

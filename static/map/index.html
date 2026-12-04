@@ -256,6 +256,8 @@
     <label>Key（Web端 JS API）<input id="cfg-key" placeholder="在此粘贴 Key"></label>
     <label>安全密钥 securityJsCode<input id="cfg-secret" placeholder="与 Key 配套的安全密钥"></label>
     <label>自定义样式 ID（可选）<input id="cfg-style" placeholder="填入后优先使用此样式"></label>
+    <label>静态图 Key（Web服务，可选·用于高清导出）<input id="cfg-static-key" placeholder="另一枚选择「Web服务」类型的 Key"></label>
+    <p class="modal-note" style="margin:2px 0 8px">填了「静态图 Key」后，导出会用高德静态图 API 生成<b>真实高清、范围精确</b>的图片（个人认证每月 15 万次免费）；不填则用普通 2x 截图。需在 <a href="https://console.amap.com/dev/key/app" target="_blank" rel="noopener">控制台</a> 另建一枚「Web服务」类型 Key。</p>
     <div class="modal-actions">
       <button id="cfg-save" class="primary-btn">保存并加载地图</button>
       <button id="cfg-cancel" class="ghost-btn">取消</button>
